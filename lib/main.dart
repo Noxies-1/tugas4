@@ -28,78 +28,117 @@ class ArtikelScreen extends StatefulWidget {
 
 class _ArtikelScreenState extends State<ArtikelScreen> {
   late Future<List<Meal>> _articlesFuture;
+  final ScrollController _scrollController = ScrollController();
+  bool _showBackToTopButton = false;
 
   @override
   void initState() {
     super.initState();
     _articlesFuture = ApiService().fetchMeals();
+    _scrollController.addListener(() {
+      setState(() {
+        _showBackToTopButton = _scrollController.offset >= 200;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshData() async {
+    setState(() {
+      _articlesFuture = ApiService().fetchMeals();
+    });
+  }
+
+  void _scrollToTop() {
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeInOut,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Artikel Terupdate"), centerTitle: true),
-      body: FutureBuilder<List<Meal>>(
-        future: _articlesFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (snapshot.hasError) {
-            return Center(
-              child: Text(
-                'Terjadi kesalahan: ${snapshot.error}',
-                textAlign: TextAlign.center,
-              ),
-            );
-          } else if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-            final articles = snapshot.data!;
-            return ListView.builder(
-              itemCount: articles.length,
-              itemBuilder: (context, index) {
-                final article = articles[index];
-                return Card(
-                  margin: EdgeInsets.all(12),
-                  elevation: 4,
-                  child: Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Column(
-                      children: [
-                        if (article.linkGambar != null &&
-                            article.linkGambar!.isNotEmpty)
-                          Image.network(
-                            article.linkGambar!,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Icon(
-                                Icons.broken_image,
-                                size: 100,
-                                color: Colors.grey,
-                              );
-                            },
-                          )
-                        else
-                          const SizedBox(
-                            height: 100,
-                            child: Center(child: Text("Gambar tidak tersedia")),
+      appBar: AppBar(title: const Text("Artikel Terupdate"), centerTitle: true),
+      body: RefreshIndicator(
+        onRefresh: _refreshData,
+        child: FutureBuilder<List<Meal>>(
+          future: _articlesFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            } else if (snapshot.hasError) {
+              return Center(
+                child: Text(
+                  'Terjadi kesalahan: ${snapshot.error}',
+                  textAlign: TextAlign.center,
+                ),
+              );
+            } else if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+              final articles = snapshot.data!;
+              return ListView.builder(
+                controller: _scrollController,
+                itemCount: articles.length,
+                itemBuilder: (context, index) {
+                  final article = articles[index];
+                  return Card(
+                    margin: EdgeInsets.all(12),
+                    elevation: 4,
+                    child: Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Column(
+                        children: [
+                          if (article.linkGambar != null &&
+                              article.linkGambar!.isNotEmpty)
+                            Image.network(
+                              article.linkGambar!,
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Icon(
+                                  Icons.broken_image,
+                                  size: 100,
+                                  color: Colors.grey,
+                                );
+                              },
+                            )
+                          else
+                            const SizedBox(
+                              height: 100,
+                              child: Center(
+                                child: Text("Gambar tidak tersedia"),
+                              ),
+                            ),
+                          SizedBox(height: 12),
+                          Text(
+                            article.judul,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 24,
+                            ),
                           ),
-                        SizedBox(height: 12),
-                        Text(
-                          article.judul,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 24,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
-            );
-          } else {
-            return const Text('Tidak Ada Berita Terkini');
-          }
-        },
+                  );
+                },
+              );
+            } else {
+              return const Text('Tidak Ada Berita Terkini');
+            }
+          },
+        ),
       ),
+      floatingActionButton: _showBackToTopButton
+          ? FloatingActionButton(
+              onPressed: _scrollToTop,
+              child: const Icon(Icons.arrow_upward),
+            )
+          : null,
     );
   }
 }
